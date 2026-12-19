@@ -32,7 +32,7 @@ const canvas = createCanvas({
   id: CANVAS_ID,
   displayName: "KeptCraft Feature Tracker",
   description:
-    "Track which KeptCraft features are in the backlog, planned, in progress, blocked or shipped in the versioned docs/features.json artifact.",
+    "Read-only view of the frozen docs/features.json snapshot taken when the board moved to Windshift. Windshift is the source of truth: https://windshift.james-buckley.workers.dev/workspaces/5/board",
   inputSchema: {
     type: "object",
     properties: {
@@ -88,5 +88,5 @@ async function describeState(workspaceRoot) {
 const session = await joinSession({ canvases: [canvas] });
 
 session
-  .log(`KeptCraft feature tracker canvas ready (${CANVAS_ID}); board lives in docs/features.json.`)
+  .log(`KeptCraft feature tracker canvas ready (${CANVAS_ID}); docs/features.json is a frozen snapshot, Windshift is the source of truth.`)
   .catch(() => {});

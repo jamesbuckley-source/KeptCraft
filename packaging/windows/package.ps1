@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist\release):
-    keptcraft-<version>-windows-<arch>.msi  per-machine installer with a Start Menu shortcut
+    keptcraft-<version>-windows-<arch>.msi       per-machine installer with a Start Menu shortcut
+    keptcraft-<version>-windows-<arch>-user.msi  per-user installer without elevation
     keptcraft-<version>-windows-<arch>.zip  keptcraft.exe and the license files
 
   The C runtime is linked statically (+crt-static), so neither needs the Visual C++ redistributable.
@@ -48,36 +49,16 @@ $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Pa
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 Write-Output "KeptCraft $Version for Windows $Arch ($Target)"
 
-if (-not $SkipBuild) {
-  # Static CRT, scoped to the target so build scripts and proc-macros on the host are unaffected.
-  $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
-  [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
-  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p keptcraft --target $Target }
-}
-$Exe = Join-Path $TargetDir "$Target\release\keptcraft.exe"
-
-# The PE header must match -Arch (an x64 build can never ship labelled arm64), and the subsystem must
-# be Windows GUI (2) so no console window opens with the app.
-$bytes = [IO.File]::ReadAllBytes($Exe)
-$pe = [BitConverter]::ToInt32($bytes, 0x3C)
-$machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
-$subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
-$expected = switch ($Arch) { 'x64' { 0x8664 } 'arm64' { 0xAA64 } }
-if ($machine -ne $expected) { throw "keptcraft.exe is for machine 0x$('{0:X}' -f $machine), expected 0x$('{0:X}' -f $expected)" }
-if ($subsystem -ne 2) { throw "keptcraft.exe has PE subsystem $subsystem, expected 2 (Windows GUI)" }
-
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
 $DocDir = Join-Path $Stage 'licenses'
 Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $DocDir | Out-Null
-Copy-Item $Exe $Stage
 foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'THIRD-PARTY-LICENSES.md', 'ATTRIBUTION.md') {
   Copy-Item (Join-Path $Root $f) $DocDir
 }
 Copy-Item (Join-Path $Root 'crates\doc\assets\fonts\OFL.txt') (Join-Path $DocDir 'OFL-Inter.txt')
 
-# The installer's icon (Start Menu shortcut, Installed apps): an .ico holding the hicolor PNGs as-is,
-# which Windows Vista and later read. A size of 256 is written as 0 in the directory entry.
+# One ICO feeds both the executable resource (taskbar/window) and MSI Start Menu shortcut.
 $Ico = Join-Path $Stage 'keptcraft.ico'
 $sizes = 16, 24, 32, 48, 64, 128, 256
 $pngs = foreach ($s in $sizes) { , [IO.File]::ReadAllBytes((Join-Path $Root "assets\app-icon\hicolor\${s}x${s}\apps\$AppId.png")) }
@@ -95,15 +76,61 @@ foreach ($png in $pngs) { $w.Write($png) }
 $w.Flush()
 [IO.File]::WriteAllBytes($Ico, $ms.ToArray())
 
-# ---- MSI ------------------------------------------------------------------------------------------
-$Msi = Join-Path $Dist "keptcraft-$Version-windows-$Arch.msi"
-Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'keptcraft.wxs') -arch $Arch `
-    -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "DocDir=$DocDir" -d "IconPath=$Ico" -o $Msi
+if (-not $SkipBuild) {
+  # Static CRT, scoped to the target so build scripts and proc-macros on the host are unaffected.
+  $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
+  [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
+  $rc = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin') -Directory |
+    Sort-Object Name -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64\rc.exe' } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+  if (-not $rc) { throw 'Windows SDK resource compiler (rc.exe) was not found' }
+  $oldIcon, $oldRc = $env:KEPTCRAFT_ICON, $env:KEPTCRAFT_RC
+  try {
+    $env:KEPTCRAFT_ICON = $Ico
+    $env:KEPTCRAFT_RC = $rc
+    Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p keptcraft --target $Target }
+  } finally {
+    $env:KEPTCRAFT_ICON, $env:KEPTCRAFT_RC = $oldIcon, $oldRc
+  }
 }
-Invoke-Native 'wix msi validate' { wix msi validate $Msi -intermediateFolder (Join-Path $Stage 'msi-validation') }
-# wix writes debug symbols (.wixpdb) next to the MSI; keep them out of the release assets.
-Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Msi, '.wixpdb'))
+$Exe = Join-Path $TargetDir "$Target\release\keptcraft.exe"
+
+# The PE header must match -Arch (an x64 build can never ship labelled arm64), and the subsystem must
+# be Windows GUI (2) so no console window opens with the app.
+$bytes = [IO.File]::ReadAllBytes($Exe)
+$pe = [BitConverter]::ToInt32($bytes, 0x3C)
+$machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+$subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
+$expected = switch ($Arch) { 'x64' { 0x8664 } 'arm64' { 0xAA64 } }
+if ($machine -ne $expected) { throw "keptcraft.exe is for machine 0x$('{0:X}' -f $machine), expected 0x$('{0:X}' -f $expected)" }
+if ($subsystem -ne 2) { throw "keptcraft.exe has PE subsystem $subsystem, expected 2 (Windows GUI)" }
+
+Copy-Item $Exe $Stage
+
+# ---- MSI ------------------------------------------------------------------------------------------
+$UserMarker = Join-Path $Stage 'keptcraft-user-install.marker'
+New-Item -ItemType File -Force -Path $UserMarker | Out-Null
+$Installers = @(
+  @{ Scope = 'perMachine'; Source = 'keptcraft.wxs'; Suffix = '' },
+  @{ Scope = 'perUser'; Source = 'keptcraft-user.wxs'; Suffix = '-user' }
+)
+$MsiFiles = [System.Collections.Generic.List[string]]::new()
+foreach ($installer in $Installers) {
+  $msi = Join-Path $Dist "keptcraft-$Version-windows-$Arch$($installer.Suffix).msi"
+  Invoke-Native "wix build ($($installer.Scope))" {
+    wix build (Join-Path $PSScriptRoot $installer.Source) -arch $Arch `
+      -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "DocDir=$DocDir" -d "IconPath=$Ico" `
+      -o $msi
+  }
+  Invoke-Native "wix msi validate ($($installer.Scope))" {
+    wix msi validate $msi -intermediateFolder (Join-Path $Stage "msi-validation-$($installer.Scope)")
+  }
+  # wix writes debug symbols (.wixpdb) next to each MSI; keep them out of the release assets.
+  Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($msi, '.wixpdb'))
+  $MsiFiles.Add($msi)
+}
 
 # ---- zip ------------------------------------------------------------------------------------------
 $ZipDir = Join-Path $TargetDir "windows-package\keptcraft-$Version-windows-$Arch"
@@ -127,4 +154,4 @@ if ($Arch -eq $HostArch) {
 } else {
   Write-Output "skipping keptcraft.exe --version: an $Arch build doesn't run on this $HostArch machine"
 }
-Get-Item $Msi, $Zip | Format-Table Name, Length
+Get-Item ($MsiFiles + $Zip) | Format-Table Name, Length

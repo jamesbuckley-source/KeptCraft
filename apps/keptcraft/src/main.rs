@@ -7,7 +7,7 @@ mod daemon;
 mod mcp;
 
 use std::panic::AssertUnwindSafe;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::anyhow;
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -176,7 +176,7 @@ enum Cmd {
 }
 
 fn main() {
-    let cli = Cli::parse();
+    let cli = cli_for(std::env::args());
     let cmd = cli.cmd.unwrap_or(Cmd::Daemon);
     // A toast that fails must not launch another toast: without a display that would never end.
     // The MCP host reports the server's failures; a toast would surprise the human.
@@ -191,6 +191,38 @@ fn main() {
         }
         std::process::exit(1);
     }
+}
+
+/// Parses the command line, translating the one form Windows uses for a file handed to
+/// an associated program: `keptcraft.exe "C:\shots\one.png"` opens the annotation editor
+/// as if it had been asked with `open-annotate --filepath`.
+fn cli_for(args: impl IntoIterator<Item = String>) -> Cli {
+    let mut args: Vec<String> = args.into_iter().collect();
+    match associated_file(&args) {
+        Some(path) => {
+            args.truncate(1);
+            args.extend(["open-annotate".to_owned(), "--filepath".to_owned(), path]);
+            Cli::parse_from(args)
+        }
+        None => Cli::parse_from(args),
+    }
+}
+
+/// The file an association handed us: the only argument, and one the editor can open.
+///
+/// A subcommand or a flag is never this, so `keptcraft open-history` and
+/// `keptcraft --version` keep their meaning.
+fn associated_file(args: &[String]) -> Option<String> {
+    let [_, path] = args else { return None };
+    opens_as_image(Path::new(path)).then(|| path.clone())
+}
+
+/// Whether `Doc::open` would accept the path: an image by its extension, or a project.
+fn opens_as_image(path: &Path) -> bool {
+    image::ImageFormat::from_path(path).is_ok()
+        || path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("keptcraft") || ext.eq_ignore_ascii_case("shotcraft"))
 }
 
 /// The text a `panic!` carried, if any.
@@ -434,6 +466,30 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    /// Windows hands an associated program the file as its only argument, and that must
+    /// open the editor without a subcommand; names and flags keep their other meanings.
+    #[test]
+    fn a_bare_image_path_opens_the_editor() {
+        let args = |parts: &[&str]| parts.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>();
+        let file = r"C:\shots\one.png";
+        assert_eq!(associated_file(&args(&["keptcraft", file])).as_deref(), Some(file));
+        assert_eq!(associated_file(&args(&["keptcraft", r"C:\shots\one.keptcraft"])).as_deref(), Some(r"C:\shots\one.keptcraft"));
+        assert_eq!(associated_file(&args(&["keptcraft", "open-history"])), None, "a subcommand is not a file");
+        assert_eq!(associated_file(&args(&["keptcraft", "--version"])), None, "a flag is not a file");
+        assert_eq!(associated_file(&args(&["keptcraft"])), None, "no argument is not a file");
+        assert_eq!(associated_file(&args(&["keptcraft", file, "extra"])), None, "an association passes one path");
+        // The rewrite is what the parser actually sees, so it has to produce the editor mode.
+        let cli = cli_for(args(&["keptcraft", file]));
+        assert!(
+            matches!(
+                cli.cmd,
+                Some(Cmd::OpenAnnotate { filepath: Some(ref path), overwrite: false, save_to: None, history: None })
+                    if path == Path::new(file)
+            ),
+            "a bare path is not parsed as open-annotate"
+        );
     }
 
     /// Escaped panics, in any mode and in MCP tool calls, are reported with the text they carried.

@@ -17,6 +17,23 @@ shortcut avoids Kept's `Alt+V`/`Alt+Shift+V` and the `Alt+Shift` layout switch.
 They live in `Settings::default()` and `config::tests::defaults_suit_a_clip_manager`; keep them when
 merging upstream.
 
+## Where the work is tracked
+
+The kanban lives in Windshift and is the source of truth for features, bugs and their status:
+<https://windshift.james-buckley.workers.dev/workspaces/5/board> (workspace `KeptCraft`, key `KC`).
+
+- Read the board before planning work, and move an item's status there when it changes; do not
+  record status anywhere else.
+- `docs/features.json` and the `keptcraft-feature-tracker` canvas are a frozen snapshot of the
+  migration. Do not add or update entries in them; add the item to Windshift instead.
+- The REST API is documented at <https://windshift.sh/rest-api>; the OpenAPI document is at
+  <https://windshift.sh/rest-api/openapi.json>. Items are created with `POST /api/v2/items`
+  (`workspace_id`, `title`, `description`, `status_id`, `label_ids`) and images attach with
+  `POST /api/v2/items/{item_id}/attachments` (multipart, field `file`).
+- The workspace's statuses are Backlog, Open, Planned, Blocked, In Progress, Done and Shipped;
+  the migration mapped `backlog`/`planned`/`in-progress`/`blocked`/`shipped` onto the matching
+  names, and the old `area` field became a label (only `Packaging` was not `General`).
+
 ## Workspace map
 
 ```text

@@ -83,6 +83,20 @@ Kept's image editor setting takes the whole command line, so point it at:
 "C:\Program Files\KeptCraft\keptcraft.exe" open-annotate --filepath {file} --overwrite
 ```
 
+### Pointing another app at the program itself
+
+An app that only lets you choose a program — an "Open with", or Kept's **Detect KeptCraft**
+button — does not have to know the flags: a single file path as the only argument opens the
+annotation editor exactly as `open-annotate --filepath` would.
+
+```sh
+keptcraft "C:\clips\shot.png"
+```
+
+The installer registers KeptCraft with Windows for PNG, JPEG, GIF, BMP, WebP and TIFF files, so
+it appears in the **Open with** menu and in Windows' *Default apps by file type*, where it can be
+made the image editor at the system level. Arguments keep working for callers that pass them.
+
 ### Defaults in this fork
 
 A fresh install is already set up for Kept; Settings changes any of it:
@@ -161,8 +175,9 @@ KeptCraft keeps itself current from [this repository's releases](https://github.
 - **Check now** in Settings ▸ General asks straight away, and offers the same choices there.
 - Installing downloads the release's own package for this system into
   `updates/` inside KeptCraft's data folder, then starts it: the `.msi` on Windows (Windows asks
-  for the elevation the per-machine install needs), the `.dmg` on macOS, and the package's folder on
-  Linux, where the `.deb`/`.rpm`/AppImage takes its own step.
+  for elevation only for the all-users installer; a current-user install updates without elevation),
+  the `.dmg` on macOS, and the package's folder on Linux, where the `.deb`/`.rpm`/AppImage takes its
+  own step.
 
 The check is the only network traffic the updater makes, it reads the public releases API, and it
 sends no information about the machine.
@@ -176,8 +191,8 @@ The builds are not code-signed yet, so Windows and macOS ask you to confirm the 
 
 | System | Download | First launch |
 |---|---|---|
-| Windows 10 and 11, x64 | [`.msi`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-x64.msi) · [`.zip`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-x64.zip) | The `.msi` installs for all users and adds KeptCraft to the Start menu; it takes the same path as the updater's own install. When SmartScreen says "Windows protected your PC", choose More info, then Run anyway. The `.zip` is just `keptcraft.exe` and the license files. |
-| Windows 10 and 11, arm64 | [`.msi`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-arm64.msi) · [`.zip`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-arm64.zip) | For Windows on ARM (Snapdragon machines). Same first-launch prompt as x64. |
+| Windows 10 and 11, x64 | [all-users `.msi`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-x64.msi) · current-user `.msi` (`-user.msi`) · [`.zip`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-x64.zip) | The all-users installer needs administrator approval. Choose the current-user MSI to install into your profile without UAC; its shortcut is labeled **KeptCraft (Current User)**. When SmartScreen says "Windows protected your PC", choose More info, then Run anyway. The `.zip` is just `keptcraft.exe` and the license files. |
+| Windows 10 and 11, arm64 | [all-users `.msi`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-arm64.msi) · current-user `.msi` (`-user.msi`) · [`.zip`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-windows-arm64.zip) | For Windows on ARM (Snapdragon machines). Same install choices and first-launch prompt as x64. |
 | macOS 11 or later, Apple silicon and Intel | [`.dmg`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-macos-universal.dmg) | Drag KeptCraft to Applications and open it. When macOS says it cannot verify the app, open System Settings, Privacy & Security, and choose Open Anyway. |
 | Linux x86_64, glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later) | [`.deb`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-x86_64.deb) · [`.rpm`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-x86_64.rpm) · [`.AppImage`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-x86_64.AppImage) · [`.tar.gz`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-x86_64.tar.gz) | The `.deb` and `.rpm` add KeptCraft to the app menu. Make the AppImage executable (`chmod +x`) and run it. The `.tar.gz` holds `bin/keptcraft` and its `share/` files. |
 | Linux aarch64 | [`.deb`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-aarch64.deb) · [`.rpm`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-aarch64.rpm) · [`.AppImage`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-aarch64.AppImage) · [`.tar.gz`](https://github.com/jamesbuckley-source/KeptCraft/releases/download/v0.3.0-beta.2/keptcraft-0.3.0-beta.2-linux-aarch64.tar.gz) | For ARM servers and Raspberry Pi-class machines running a 64-bit distro. |
@@ -238,4 +253,3 @@ See [`NOTICE`](NOTICE) for the bundled third-party material, [`ATTRIBUTION.md`](
 
 Contributions are dual-licensed the same way; see [`CONTRIBUTING.md`](CONTRIBUTING.md#license).
 To report a vulnerability, see [`SECURITY.md`](SECURITY.md).
-

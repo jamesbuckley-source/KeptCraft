@@ -75,7 +75,7 @@ export const actions = [
   },
   {
     name: "add_feature",
-    description: "Add a feature to docs/features.json and return the new entry.",
+    description: "Add a feature to the frozen docs/features.json snapshot. Windshift is the source of truth; add new work there instead.",
     inputSchema: {
       type: "object",
       properties: {

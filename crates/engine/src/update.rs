@@ -142,6 +142,7 @@ pub fn fetch() -> Result<Option<Release>> {
 /// from.
 fn newest(releases: &[ApiRelease], current: &Version) -> Option<Release> {
     let allow_pre = !current.pre.is_empty();
+    let per_user_install = installed_per_user();
     releases
         .iter()
         .filter(|r| !r.draft && (allow_pre || !r.prerelease))
@@ -154,23 +155,28 @@ fn newest(releases: &[ApiRelease], current: &Version) -> Option<Release> {
             version,
             notes: r.body.clone().unwrap_or_default(),
             page: r.html_url.clone(),
-            asset: r.assets.iter().find(|a| asset_fits(&a.name)).map(|a| Asset { name: a.name.clone(), url: a.browser_download_url.clone() }),
+            asset: r.assets.iter().find(|a| asset_fits(&a.name, per_user_install)).map(|a| Asset { name: a.name.clone(), url: a.browser_download_url.clone() }),
         })
 }
 
 /// Whether an asset is the one this system installs. The packaging scripts name files
-/// `keptcraft-<version>-<os>-<arch>.<ext>`, so the name carries the answer.
-fn asset_fits(name: &str) -> bool {
+/// `keptcraft-<version>-windows-<arch>[-user].msi`, so the name carries the answer.
+fn asset_fits(name: &str, per_user_install: bool) -> bool {
     let name = name.to_ascii_lowercase();
     if cfg!(target_os = "windows") {
         let arch = if cfg!(target_arch = "aarch64") { "windows-arm64" } else { "windows-x64" };
-        name.ends_with(".msi") && name.contains(arch)
+        let suffix = if per_user_install { format!("{arch}-user.msi") } else { format!("{arch}.msi") };
+        name.ends_with(&suffix)
     } else if cfg!(target_os = "macos") {
         name.ends_with(".dmg")
     } else {
         let arch = if cfg!(target_arch = "aarch64") { "linux-aarch64" } else { "linux-x86_64" };
         name.ends_with(".appimage") && name.contains(arch)
     }
+}
+
+fn installed_per_user() -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.with_file_name("keptcraft-user-install.marker").is_file())
 }
 
 /// Download the release's installer into the update folder; the file is written in one step, so an
@@ -226,6 +232,9 @@ pub fn open_page(url: &str) -> Result<()> {
 fn start(path: &Path) -> Result<()> {
     #[cfg(windows)]
     {
+        if path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.ends_with("-user.msi")) {
+            return spawn(std::process::Command::new("msiexec.exe").arg("/i").arg(path).arg("/passive"));
+        }
         // A per-machine MSI needs elevation: Start-Process asks for it, and /passive leaves the
         // installer's own progress bar as the only window.
         let file = path.display().to_string().replace('\'', "''");
@@ -274,7 +283,9 @@ mod tests {
         "html_url": "https://github.com/jamesbuckley-source/KeptCraft/releases/tag/v0.3.0",
         "assets": [
           {"name": "keptcraft-0.3.0-windows-x64.msi", "browser_download_url": "https://example.invalid/x64.msi"},
+          {"name": "keptcraft-0.3.0-windows-x64-user.msi", "browser_download_url": "https://example.invalid/x64-user.msi"},
           {"name": "keptcraft-0.3.0-windows-arm64.msi", "browser_download_url": "https://example.invalid/arm64.msi"},
+          {"name": "keptcraft-0.3.0-windows-arm64-user.msi", "browser_download_url": "https://example.invalid/arm64-user.msi"},
           {"name": "keptcraft-0.3.0-linux-x86_64.AppImage", "browser_download_url": "https://example.invalid/x86_64.AppImage"},
           {"name": "keptcraft-0.3.0-macos-universal.dmg", "browser_download_url": "https://example.invalid/universal.dmg"}
         ]
@@ -309,7 +320,11 @@ mod tests {
         let found = newest(&releases(FIXTURE), &Version::parse("0.1.0").unwrap()).unwrap();
         let name = found.asset_name().unwrap_or_default();
         let expected = if cfg!(target_os = "windows") {
-            if cfg!(target_arch = "aarch64") { "keptcraft-0.3.0-windows-arm64.msi" } else { "keptcraft-0.3.0-windows-x64.msi" }
+            if cfg!(target_arch = "aarch64") {
+                "keptcraft-0.3.0-windows-arm64.msi"
+            } else {
+                "keptcraft-0.3.0-windows-x64.msi"
+            }
         } else if cfg!(target_os = "macos") {
             "keptcraft-0.3.0-macos-universal.dmg"
         } else if cfg!(target_arch = "aarch64") {
@@ -322,6 +337,16 @@ mod tests {
         } else {
             assert_eq!(name, expected);
         }
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn windows_installer_selection_matches_install_scope() {
+        let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+        assert!(asset_fits(&format!("keptcraft-0.3.0-windows-{arch}.msi"), false));
+        assert!(!asset_fits(&format!("keptcraft-0.3.0-windows-{arch}-user.msi"), false));
+        assert!(asset_fits(&format!("keptcraft-0.3.0-windows-{arch}-user.msi"), true));
+        assert!(!asset_fits(&format!("keptcraft-0.3.0-windows-{arch}.msi"), true));
     }
 
     #[test]

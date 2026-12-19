@@ -51,6 +51,65 @@
               Description="Capture, annotate, redact and share screenshots" WorkingDirectory="INSTALLFOLDER"
               Advertise="yes" Icon="KeptCraftIcon.exe" IconIndex="0" />
         </File>
+        <!-- Association. Another app can point at keptcraft.exe alone: the program opens a
+             file handed to it as its only argument. These entries are what makes Windows
+             offer KeptCraft in "Open with" and in Default apps by file type, which is the
+             only way Windows will let a user choose it as the default image editor. -->
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\KeptCraft.Image" Type="string"
+            Value="Image" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\KeptCraft.Image" Name="FriendlyTypeName"
+            Type="string" Value="Image" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\KeptCraft.Image\DefaultIcon" Type="string"
+            Value="[INSTALLFOLDER]keptcraft.exe,0" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\KeptCraft.Image\shell\open\command" Type="string"
+            Value="&quot;[INSTALLFOLDER]keptcraft.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.png\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.jpg\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.jpeg\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.gif\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.bmp\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.webp\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.tif\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\SystemFileAssociations\.tiff\OpenWithProgids"
+            Name="KeptCraft.Image" Type="string" Value="" />
+
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe" Name="FriendlyAppName"
+            Type="string" Value="KeptCraft" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\shell\open"
+            Name="FriendlyAppName" Type="string" Value="Open in KeptCraft" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\shell\open\command" Type="string"
+            Value="&quot;[INSTALLFOLDER]keptcraft.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.png"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.jpg"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.jpeg"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.gif"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.bmp"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.webp"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.tif"
+            Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\keptcraft.exe\SupportedTypes\.tiff"
+            Type="string" Value="" />
+
+        <!-- Kept looks a program up here first, which keeps detection correct wherever the MSI
+             installs to. -->
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\keptcraft.exe"
+            Type="string" Value="[INSTALLFOLDER]keptcraft.exe" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\keptcraft.exe"
+            Name="Path" Type="string" Value="[INSTALLFOLDER]" />
       </Component>
     </ComponentGroup>
 
